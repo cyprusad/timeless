@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timeless - Hourglass Quote</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&display=swap');
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #f5f5f5;
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+    
+    .container {
+      position: relative;
+      width: 500px;
+      height: 700px;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    }
+    
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+    
+    .letter {
+      position: absolute;
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 18px;
+      color: #3d2817;
+      pointer-events: none;
+      will-change: transform;
+      transform: translate(-50%, -50%);
+    }
+    
+    #top-text, #bottom-text {
+      position: absolute;
+      width: 100%;
+      text-align: center;
+      left: 0;
+    }
+    
+    #top-text {
+      top: 160px;
+      color: #3d2817;
+      font-size: 18px;
+      padding: 0 50px;
+      line-height: 1.4;
+    }
+    
+    #bottom-text {
+      bottom: 160px;
+      color: #3d2817;
+      font-size: 18px;
+      padding: 0 50px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <svg viewBox="0 0 500 700" id="hourglass">
+      <defs>
+        <linearGradient id="glassGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" style="stop-color:#722f37;stop-opacity:1"/>
+          <stop offset="50%" style="stop-color:#8b3a42;stop-opacity:1"/>
+          <stop offset="100%" style="stop-color:#722f37;stop-opacity:1"/>
+        </linearGradient>
+      </defs>
+      
+      <path d="M100 80 L140 80 L200 320 Q220 350 250 350 Q280 350 300 320 L360 80 L400 80 Q420 80 420 100 L420 600 Q420 620 400 620 L360 620 L300 380 Q280 350 250 350 Q220 350 200 380 L140 620 L100 620 Q80 620 80 600 L80 100 Q80 80 100 80Z" 
+            fill="none" 
+            stroke="url(#glassGradient)" 
+            stroke-width="6"/>
+      
+      <ellipse cx="250" cy="80" rx="170" ry="20" fill="none" stroke="#722f37" stroke-width="6"/>
+      <ellipse cx="250" cy="620" rx="170" ry="20" fill="none" stroke="#722f37" stroke-width="6"/>
+      
+      <path d="M195 350 L195 380 M200 350 L200 380 M205 350 L205 380 M210 350 L210 380 M215 350 L215 380 M220 350 L220 380 M225 350 L225 380 M230 350 L230 380 M235 350 L235 380 M240 350 L240 380 M245 350 L245 380" 
+            stroke="#722f37" 
+            stroke-width="2" 
+            stroke-linecap="round"
+            opacity="0.3"/>
+    </svg>
+    
+    <div id="top-text"></div>
+    <div id="bottom-text"></div>
+  </div>
+
+  <script type="module">
+    import { prepare, layoutWithLines } from './pretext.js';
+
+    const quote = "The unexamined life is not worth living.";
+    const letters = quote.split('');
+    
+    const container = document.querySelector('.container');
+    const topTextEl = document.getElementById('top-text');
+    const bottomTextEl = document.getElementById('bottom-text');
+    
+    const hourglass = {
+      topCenter: { x: 250, y: 80 },
+      topLeft: { x: 140, y: 80 },
+      topRight: { x: 360, y: 80 },
+      stemTop: { x: 200, y: 320 },
+      stemBottom: { x: 200, y: 380 },
+      bottomLeft: { x: 140, y: 620 },
+      bottomRight: { x: 360, y: 620 },
+      bottomCenter: { x: 250, y: 620 },
+      stemWidth: 100,
+      centerX: 250
+    };
+    
+    class LetterVerlet {
+      constructor(char, index) {
+        this.char = char;
+        this.index = index;
+        
+        this.x = 0;
+        this.y = 0;
+        this.prevX = 0;
+        this.prevY = 0;
+        
+        this.settled = false;
+        this.settleTime = 0;
+        this.settledX = 0;
+        this.settledY = 0;
+        
+        this.element = document.createElement('div');
+        this.element.className = 'letter';
+        this.element.textContent = char;
+        container.appendChild(this.element);
+        
+        this.initPosition();
+      }
+      
+      initPosition() {
+        this.x = hourglass.centerX + (this.index - letters.length / 2) * 10;
+        this.y = hourglass.topCenter.y + 100 + (this.index % 5) * 8;
+        
+        this.prevX = this.x;
+        this.prevY = this.y;
+      }
+      
+      getWidthInHourglass(y) {
+        const topHeight = hourglass.stemTop.y - hourglass.topCenter.y;
+        const bottomHeight = hourglass.bottomCenter.y - hourglass.stemBottom.y;
+        
+        if (y < hourglass.stemTop.y) {
+          const t = Math.max(0, (y - hourglass.topCenter.y) / topHeight);
+          const widthAtTop = 110;
+          const widthAtStem = 50;
+          return widthAtTop + (widthAtStem - widthAtTop) * t;
+        } else if (y > hourglass.stemBottom.y) {
+          const t = Math.max(0, (y - hourglass.stemBottom.y) / bottomHeight);
+          const widthAtStem = 50;
+          const widthAtBottom = 110;
+          return widthAtStem + (widthAtBottom - widthAtStem) * t;
+        } else {
+          return 50;
+        }
+      }
+      
+      constrainToHourglass() {
+        const width = this.getWidthInHourglass(this.y);
+        const halfWidth = 6;
+        const minX = hourglass.centerX - width + halfWidth;
+        const maxX = hourglass.centerX - halfWidth;
+        
+        this.x = Math.max(minX, Math.min(maxX, this.x));
+        
+        if (this.y < hourglass.topCenter.y + 30) {
+          this.y = hourglass.topCenter.y + 30;
+          this.prevY = this.y;
+        }
+        
+        if (this.y > hourglass.bottomCenter.y - 30) {
+          this.y = hourglass.bottomCenter.y - 30;
+          this.prevY = this.y;
+          this.prevX = this.x;
+        }
+      }
+      
+      updateVerlet(dt, damping) {
+        if (this.settled) return false;
+        
+        const gravity = 350;
+        
+        const vx = (this.x - this.prevX) * damping;
+        const vy = (this.y - this.prevY) * damping;
+        
+        this.prevX = this.x;
+        this.prevY = this.y;
+        
+        this.x += vx;
+        this.y += vy + gravity * dt * dt;
+        
+        this.constrainToHourglass();
+        
+        const stemTop = hourglass.stemTop.y;
+        const stemBottom = hourglass.stemBottom.y;
+        
+        if (this.y > stemTop + 20 && this.y < stemBottom - 20) {
+          const wobble = (Math.random() - 0.5) * 1.5;
+          this.x += wobble;
+        }
+        
+        const speed = Math.sqrt(vx * vx + vy * vy);
+        const bottomZone = hourglass.bottomCenter.y - 60;
+        
+        if (this.y > bottomZone && speed < 3) {
+          this.settleTime += dt;
+          if (this.settleTime > 0.5) {
+            this.settled = true;
+            this.settledX = this.x;
+            this.settledY = this.y;
+          }
+        } else {
+          this.settleTime = 0;
+        }
+        
+        return true;
+      }
+      
+      render() {
+        this.element.style.transform = `translate(calc(${this.x}px - 50%), calc(${this.y}px - 50%))`;
+      }
+      
+      remove() {
+        if (this.element && this.element.parentNode) {
+          this.element.parentNode.removeChild(this.element);
+        }
+      }
+    }
+    
+    class LetterPhysics {
+      constructor() {
+        this.letters = [];
+        this.activeLetter = null;
+        this.spawnTimer = 0;
+        this.spawnInterval = 400;
+        this.currentIndex = 0;
+        this.lastTime = performance.now();
+        this.damping = 0.98;
+        
+        this.stemTopY = hourglass.stemTop.y + 30;
+        this.stemBottomY = hourglass.stemBottom.y - 30;
+      }
+      
+      spawnNextLetter() {
+        if (this.currentIndex >= letters.length) return;
+        
+        const letter = new LetterVerlet(letters[this.currentIndex], this.currentIndex);
+        this.letters.push(letter);
+        this.activeLetter = letter;
+        this.currentIndex++;
+      }
+      
+      update() {
+        const now = performance.now();
+        const dt = Math.min((now - this.lastTime) / 1000, 0.033);
+        this.lastTime = now;
+        
+        this.spawnTimer += dt * 1000;
+        if (this.spawnTimer >= this.spawnInterval && this.currentIndex < letters.length) {
+          this.spawnNextLetter();
+          this.spawnTimer = 0;
+        }
+        
+        for (const letter of this.letters) {
+          letter.updateVerlet(dt, this.damping);
+          letter.render();
+        }
+        
+        this.updateTextDisplay();
+      }
+      
+      updateTextDisplay() {
+        const topLetters = [];
+        const bottomLetters = [];
+        
+        for (const letter of this.letters) {
+          if (letter.y < this.stemTopY) {
+            topLetters.push({ char: letter.char, index: letter.index });
+          } else if (letter.y > this.stemBottomY || letter.settled) {
+            bottomLetters.push({ char: letter.char, index: letter.index, y: letter.settled ? letter.settledY : letter.y });
+          }
+        }
+        
+        topLetters.sort((a, b) => a.index - b.index);
+        bottomLetters.sort((a, b) => a.index - b.index);
+        
+        const topText = topLetters.map(l => l.char).join('');
+        const bottomText = bottomLetters.map(l => l.char).join('');
+        
+        if (topText.length > 0) {
+          this.renderPretext(topText, topTextEl, 160, 0);
+        } else {
+          topTextEl.innerHTML = '';
+        }
+        
+        if (bottomText.length > 0) {
+          this.renderPretext(bottomText, bottomTextEl, 160, bottomText.length);
+        } else {
+          bottomTextEl.innerHTML = '';
+        }
+      }
+      
+      renderPretext(text, element, maxWidth, letterCount = 0) {
+        if (!text) {
+          element.innerHTML = '';
+          return;
+        }
+        
+        const baseFontSize = 18;
+        const squeezeFactor = letterCount > 0 ? Math.max(0.7, 1 - (letterCount - 15) * 0.015) : 1;
+        const fontSize = baseFontSize * squeezeFactor;
+        const font = `${fontSize}px 'Playfair Display', Georgia, serif`;
+        
+        try {
+          const prepared = prepare(text, font, { whiteSpace: 'pre-wrap' });
+          const adjustedMaxWidth = Math.min(maxWidth * squeezeFactor, 180);
+          const lineHeight = 24 * squeezeFactor;
+          const result = layoutWithLines(prepared, adjustedMaxWidth, lineHeight);
+          
+          let html = '';
+          for (let i = 0; i < result.lines.length; i++) {
+            const line = result.lines[i];
+            const lineWidth = Math.ceil(line.width);
+            html += `<div style="width: ${lineWidth}px; height: ${lineHeight}px; display: flex; align-items: center; justify-content: center; margin: 0 auto; white-space: pre-wrap;">${line.text}</div>`;
+          }
+          element.innerHTML = html;
+        } catch (e) {
+          element.textContent = text;
+        }
+      }
+    }
+    
+    const physics = new LetterPhysics();
+    
+    function animate() {
+      physics.update();
+      requestAnimationFrame(animate);
+    }
+    
+    topTextEl.textContent = quote;
+    bottomTextEl.textContent = '';
+    
+    function startDripping() {
+      physics.spawnNextLetter();
+    }
+    
+    setTimeout(startDripping, 300);
+    
+    animate();
+  </script>
+</body>
+</html>
